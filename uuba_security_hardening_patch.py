@@ -278,3 +278,19 @@ current+='\n'+storage
 ast.parse(current)
 app_path.write_text(current,encoding='utf-8')
 print('Uuba durable encrypted PostgreSQL evidence storage installed; existing owner checks preserved')
+
+
+# Improve Stage 6 outcome save feedback on mobile. Retain existing backend,
+# CSRF protection, account ownership checks, and all previously recorded data.
+journey_file=root/'resolution-journey.html'
+journey=journey_file.read_text(encoding='utf-8')
+old_button='<button data-saveclose>Save outcome</button>'
+new_button='<button type="button" data-saveclose>Save outcome</button><div id="outcome-save-feedback" role="status" aria-live="polite" style="margin-top:12px;font-weight:700"></div>'
+old_handler="""if(b.dataset.saveclose!==undefined){try{await save('closing_note',{detail:by('close-note').value,status:by('close-status').value})}catch(e){message(e.message)}return}"""
+new_handler="""if(b.dataset.saveclose!==undefined){if(b.disabled)return;const note=by('close-note').value;const status=by('close-status').value;const feedback=by('outcome-save-feedback');b.disabled=true;b.textContent='Saving…';feedback.textContent='Saving your outcome…';try{const result=await api('/api/journey/'+current,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({kind:'closing_note',detail:note,status:status})});model.journey=result.journey;feedback.style.color='#12604f';feedback.textContent='Outcome saved successfully. Status and notes have been recorded.';message('Outcome saved successfully')}catch(e){feedback.style.color='#a42828';feedback.textContent='Could not save outcome: '+e.message;message('Save failed')}finally{b.disabled=false;b.textContent='Save outcome'}return}"""
+assert journey.count(old_button)==1, 'Journey outcome button missing or duplicated'
+assert journey.count(old_handler)==1, 'Journey outcome click handler missing or duplicated'
+journey=journey.replace(old_button,new_button,1).replace(old_handler,new_handler,1)
+journey_file.write_text(journey,encoding='utf-8')
+assert 'Outcome saved successfully. Status and notes have been recorded.' in journey_file.read_text(encoding='utf-8')
+print('Uuba Stage 6 save outcome has explicit mobile feedback')
