@@ -168,8 +168,7 @@ def uuba_admin_granted_download(document_id:int,request:_GrantRequest):
     return _GrantStream(_GrantIO.BytesIO(raw),media_type="application/octet-stream",
       headers={"Content-Disposition":filename,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 '''
-combined=app+"
-"+backend
+combined=app+chr(10)+backend
 ast.parse(combined)
 appfile.write_text(combined,encoding="utf-8")
 
@@ -239,7 +238,6 @@ document.getElementById('load').onclick=async()=>{token=input.value.trim();files
 
 journey=root/"resolution-journey.html"
 page=journey.read_text(encoding="utf-8")
-old='</p>\'}\nfunction draw()'
 # Instead of changing the stage renderer, expose a case-specific control
 # in the always-present workspace, visible to signed-in case owners only.
 anchor='<div id="stage-content"></div>'
