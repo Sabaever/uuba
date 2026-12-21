@@ -122,8 +122,10 @@ async def uuba_live_ai_chat(request: _UcaRequest):
         return (answer.output_text or '').strip(), getattr(answer,'status',None)=='incomplete'
     try:
         reply,incomplete=await _uca_asyncio.wait_for(_uca_asyncio.to_thread(_respond),timeout=48.0)
-    except Exception:
-        # Avoid exposing API-provider credentials, internal errors or billing details.
+    except Exception as error:
+        # Log only safe error class / HTTP status: never log message, case contents, API keys or IDs.
+        import logging as _UcaLogging
+        _UcaLogging.getLogger('uvicorn.error').warning('Uuba OpenAI request failed: class=%s status=%s',type(error).__name__,getattr(error,'status_code','none'))
         raise _UcaError(503,'The AI assistant is temporarily unavailable. Please try again.')
     if not reply:
         raise _UcaError(503,'No reply was returned. Please try again.')
