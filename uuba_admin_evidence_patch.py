@@ -151,10 +151,12 @@ def uuba_admin_granted_download(document_id:int,request:_GrantRequest):
              JOIN documents d ON d.id=g.document_id AND d.user_id=g.user_id AND d.case_id=g.case_id
              JOIN cases c ON c.id=d.case_id AND c.user_id=d.user_id
              WHERE d.id=:id AND g.expires_at>NOW()"""),{"id":document_id}).first()
-        if row is None:
+        if row is not None:
+            _grant_log(con,"download_attempt",row.user_id,row.case_id,document_id,actor_type="admin",actor_tag=actor)
+        else:
             _grant_log(con,"download_denied",0,0,document_id,actor_type="admin",actor_tag=actor)
-            raise _GrantError(404,"No active customer permission for this document")
-        _grant_log(con,"download_attempt",row.user_id,row.case_id,document_id,actor_type="admin",actor_tag=actor)
+    if row is None:
+        raise _GrantError(404,"No active customer permission for this document")
     try:
         raw=fernet.decrypt(read_blob(row.stored_key))
     except _GrantError:
@@ -254,4 +256,13 @@ h=hub.read_text(encoding="utf-8")
 assert "</main>" in h,"Admin hub main element not found"
 h=h.replace("</main>",'<section style="margin:24px auto;max-width:850px;padding:18px;background:#eef8f9;border-radius:14px"><h2>Authorised document review</h2><p>Review only documents explicitly shared by customers for casework.</p><a href="/admin-evidence">Open permission-controlled evidence</a></section></main>',1)
 hub.write_text(h,encoding="utf-8")
+# Keep the link discoverable from both the existing login administration and
+# caseworker views, without opening document access without a valid token.
+for admin_name in ("admin.html","caseworker-admin.html"):
+    admin_file=root/admin_name
+    source=admin_file.read_text(encoding="utf-8")
+    if "href=\"/admin-evidence\"" not in source:
+        assert "</body>" in source,admin_name+" has no body tag"
+        source=source.replace("</body>",'<p style="text-align:center;padding:14px"><a href="/admin-evidence">View customer-authorised evidence</a></p></body>',1)
+        admin_file.write_text(source,encoding="utf-8")
 print("Uuba opt-in case evidence access installed: encrypted documents, 30-day permission, admin access audit")
