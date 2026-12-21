@@ -125,11 +125,24 @@ def _uuba_db_chat_rate(identity, maximum, window=3600):
             raise _SecError(429,"Chat allowance reached. Please return later or use the existing case tools.")
     except _SecError:
         raise
-    except Exception:
+    except Exception as error:
+        import logging as _RateLogging
+        _RateLogging.getLogger('uvicorn.error').warning('Uuba rate-limit DB error class=%s',type(error).__name__)
         raise _SecError(503,"The AI service is temporarily unavailable. Please use existing case tools.")
 
 # Original AI endpoint resolves this global when a new message arrives.
 _uca_rate=_uuba_db_chat_rate
+@app.on_event("startup")
+def _uuba_chat_rate_storage_diagnostic():
+    # Synthetic DB transaction only; no customer record or paid AI request.
+    import secrets as _AuditSecrets
+    try:
+        _uuba_db_chat_rate("healthcheck:"+_AuditSecrets.token_hex(16),10)
+        import logging as _AuditLogging
+        _AuditLogging.getLogger("uvicorn.error").info("Uuba chat limiter DB self-test PASSED")
+    except Exception as error:
+        import logging as _AuditLogging
+        _AuditLogging.getLogger("uvicorn.error").warning("Uuba chat limiter DB self-test FAILED: %s",type(error).__name__)
 '''
 if '# UUBA SHARED CHAT RATE LIMIT V1' not in final:
     final += '\n'+api_rate
