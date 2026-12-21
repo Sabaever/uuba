@@ -186,7 +186,7 @@ button:disabled{opacity:.5}.secondary{background:#dae9e9;color:#16424c}#status{f
 </style></head><body><main>
 <p><a id="back" href="/cases">← Back to My Cases</a></p>
 <h1>Control who can view your evidence</h1>
-<p>You are in control. Uploaded documents are private by default. Selecting files below gives authorised Uúba case reviewers permission to download only those selected files for this case, for up to <strong>30 days</strong>. You may withdraw permission at any time. Permission does not mean Uúba has accepted your case for review.</p>
+<p><strong>Your documents are stored securely and encrypted.</strong> By default, only you, as the signed-in case holder, can access and download the files on your account. Uúba staff do not automatically have access just because you upload a document.</p><p>If you ask Uúba to review your case, we may need to examine relevant evidence. We will access only the individual documents you expressly choose to share for that review. Permission lasts for up to <strong>30 days</strong> and you can withdraw it at any time. Authorised reviewer access is logged. Granting permission does not mean Uúba has accepted your case for review.</p>
 <p class="hint">Only share relevant evidence if you have requested a Personal Case Review. Do not share unnecessary third-party personal information.</p>
 <div id="documents" aria-label="Choose files to share">Loading your documents…</div>
 <button id="grant" type="button">Save selected permissions</button>
@@ -265,4 +265,15 @@ for admin_name in ("admin.html","caseworker-admin.html"):
         assert "</body>" in source,admin_name+" has no body tag"
         source=source.replace("</body>",'<p style="text-align:center;padding:14px"><a href="/admin-evidence">View customer-authorised evidence</a></p></body>',1)
         admin_file.write_text(source,encoding="utf-8")
+
+# Make the privacy explanation visible near the upload interface as well.
+start_page=root/"start-case.html"
+start=start_page.read_text(encoding="utf-8")
+privacy_note='<p class="tiny muted" id="uuba-upload-privacy-note" style="margin-top:10px"><strong>Your evidence is stored securely and encrypted.</strong> Documents are private to the signed-in case holder. Uúba reviewers can only access selected files if you explicitly authorise a case review; that permission can be withdrawn. <a href="/cases">Manage your cases</a> to choose what to share.</p>'
+upload_anchor='id="doc-list"></ul>'
+assert start.count(upload_anchor)==1,"Expected evidence list not found"
+start=start.replace(upload_anchor,upload_anchor+privacy_note,1)
+start_page.write_text(start,encoding="utf-8")
+assert 'uuba-upload-privacy-note' in start_page.read_text(encoding="utf-8")
+
 print("Uuba opt-in case evidence access installed: encrypted documents, 30-day permission, admin access audit")
