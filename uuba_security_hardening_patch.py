@@ -294,3 +294,18 @@ journey=journey.replace(old_button,new_button,1).replace(old_handler,new_handler
 journey_file.write_text(journey,encoding='utf-8')
 assert 'Outcome saved successfully. Status and notes have been recorded.' in journey_file.read_text(encoding='utf-8')
 print('Uuba Stage 6 save outcome has explicit mobile feedback')
+
+# At Stage 6 the journey is complete: replace the disabled "Next stage"
+# button with an accessible closing explanation. Keep Previous stage active.
+journey_file=root/'resolution-journey.html'
+journey=journey_file.read_text(encoding='utf-8')
+old_markup='<button id="next">Next stage →</button></div>'
+new_markup='<button id="next">Next stage →</button></div><div id="journey-finish-note" role="status" style="display:none;margin-top:18px;padding:16px;border-radius:12px;background:#eaf6f4;color:#163c49"><strong>You\'ve reached the end of your Resolution Journey.</strong><p style="margin:8px 0 0">Your case remains saved. You can return to update it, download your evidence or record further developments.</p></div>'
+old_draw="by('prev').disabled=view===1;by('next').disabled=view===6"
+new_draw="by('prev').disabled=view===1;by('next').disabled=view===6;by('next').style.display=view===6?'none':'';by('journey-finish-note').style.display=view===6?'block':'none'"
+assert journey.count(old_markup)==1,'Stage navigation markup not found'
+assert journey.count(old_draw)==1,'Stage navigation logic not found'
+journey=journey.replace(old_markup,new_markup,1).replace(old_draw,new_draw,1)
+journey_file.write_text(journey,encoding='utf-8')
+assert 'journey-finish-note' in journey_file.read_text(encoding='utf-8')
+print('Uuba final stage displays completion explanation instead of disabled Next stage')
