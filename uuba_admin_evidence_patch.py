@@ -170,6 +170,16 @@ def uuba_admin_granted_download(document_id:int,request:_GrantRequest):
     return _GrantStream(_GrantIO.BytesIO(raw),media_type="application/octet-stream",
       headers={"Content-Disposition":filename,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 '''
+# Non-sensitive structural check of original document data model.
+# Exposes only column names and handler field names to private build logs;
+# never customer data or stored files.
+_app_tree=ast.parse(app)
+for _node in ast.walk(_app_tree):
+    if isinstance(_node,(ast.FunctionDef,ast.AsyncFunctionDef)) and _node.name in ("upload_document","download_document"):
+        _cols=sorted({n.value for n in ast.walk(_node) if isinstance(n,ast.Constant) and isinstance(n.value,str) and n.value in ("stored_key","storage_key","storage_path","path","size","size_bytes","content_type","original_name_enc")})
+        print("Evidence handler structure:",_node.name,_cols)
+for _m in __import__("re").finditer(r"CREATE TABLE IF NOT EXISTS documents.{0,1500}",app,__import__("re").I|__import__("re").S):
+    print("Evidence table schema fragment:",_m.group(0)[:1300].replace(chr(10)," "))
 combined=app+chr(10)+backend
 ast.parse(combined)
 appfile.write_text(combined,encoding="utf-8")
