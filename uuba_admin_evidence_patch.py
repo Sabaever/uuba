@@ -211,7 +211,8 @@ def _uuba_review_evidence_integrity_test():
                 if denied!=0: raise AssertionError("Grant revocation failed")
             finally:
                 savepoint.rollback()
-        _columns=con.execute(_GrantSQL("""SELECT table_name,column_name FROM information_schema.columns
+        with _grant_engine().begin() as _schema_con:
+            _columns=_schema_con.execute(_GrantSQL("""SELECT table_name,column_name FROM information_schema.columns
                  WHERE table_schema='public' AND table_name IN ('users','cases','documents')
                  ORDER BY table_name,ordinal_position""")).fetchall()
         _names={}
