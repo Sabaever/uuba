@@ -213,6 +213,53 @@ def uuba_staff_evidence_download(document_id:int,request:_StaffRequest):
     return _StaffStream(_StaffIO.BytesIO(file_bytes),media_type="application/octet-stream",
         headers={"Content-Disposition":"attachment; filename=\"evidence\"; filename*=UTF-8''"+filename,
                  "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+@app.get("/staff-provision")
+def uuba_staff_provision_page():
+    # Contains no customer data. API requires the existing owner Admin token.
+    return _StaffFile(ROOT/"staff-provision.html",headers={"Cache-Control":"no-store"})
+
+@app.get("/api/admin/staff/roster")
+def uuba_staff_roster(request:_StaffRequest):
+    _admin(request)
+    with _grant_engine().begin() as con:
+        _staff_schema(con)
+        rows=con.execute(_StaffSql("""SELECT s.user_id,s.staff_name,s.role,s.enabled,s.mfa_verified,u.email
+           FROM uuba_named_staff s JOIN users u ON u.id=s.user_id ORDER BY s.created_at DESC LIMIT 100""")).fetchall()
+    return {"items":[{"id":int(r.user_id),"name":r.staff_name,"role":r.role,"enabled":r.enabled,
+                      "mfa_verified":r.mfa_verified,"email":r.email} for r in rows]}
+
+@app.post("/api/admin/staff/disable")
+async def uuba_staff_disable(request:_StaffRequest):
+    _admin(request)
+    try: data=await request.json()
+    except Exception: raise _StaffError(400,"Invalid request")
+    email=str(data.get("email","")).strip().lower()
+    if not _StaffRe.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+",email):
+        raise _StaffError(422,"Valid staff email required")
+    with _grant_engine().begin() as con:
+        _staff_schema(con)
+        row=con.execute(_StaffSql("""SELECT s.user_id FROM uuba_named_staff s JOIN users u ON u.id=s.user_id
+            WHERE LOWER(u.email)=:email"""),{"email":email}).first()
+        if not row: raise _StaffError(404,"No matching staff assignment")
+        con.execute(_StaffSql("UPDATE uuba_named_staff SET enabled=FALSE,updated_at=NOW() WHERE user_id=:u"),{"u":row.user_id})
+        con.execute(_StaffSql("DELETE FROM uuba_named_staff_sessions WHERE user_id=:u"),{"u":row.user_id})
+        _staff_audit(con,int(row.user_id),"staff_disabled")
+    return {"ok":True,"state":"disabled"}
+# Independently verify the TOTP implementation against RFC 6238 test fixture.
+@app.on_event("startup")
+def _uuba_staff_mfa_selftest():
+    import logging as _StaffLogging
+    log=_StaffLogging.getLogger("uvicorn.error")
+    try:
+        assert _staff_totp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",1)=="287082"
+        assert not _staff_verify("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ","0000000")
+        with _grant_engine().begin() as connection:
+            _staff_schema(connection)
+            connection.execute(_StaffSql("EXPLAIN SELECT s.user_id FROM uuba_named_staff s JOIN users u ON u.id=s.user_id WHERE LOWER(u.email)='test@example.invalid'")).fetchall()
+        log.info("Uuba named staff MFA/TOTP and staff schema self-test PASSED")
+    except Exception as exc:
+        log.error("Uuba named staff MFA self-test FAILED: %s",type(exc).__name__)
 '''
 ast.parse(app+"\n"+backend)
 appfile.write_text(app+"\n"+backend,encoding="utf-8")
@@ -240,10 +287,34 @@ document.getElementById('load').onclick=async()=>{list.replaceChildren();try{con
 })();
 </script></body></html>'''
 (root/"staff-admin.html").write_text(page,encoding="utf-8")
+
+provision=r'''<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Provision Staff | Uúba</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#f5fafb;color:#153b4e;margin:0}main{max-width:750px;margin:28px auto;padding:26px;background:white;border:1px solid #dee9eb;border-radius:18px}
+label{display:block;margin:12px 0}input,select{font:inherit;padding:10px;width:100%;max-width:540px}button{background:#087e84;color:white;font:inherit;padding:11px 16px;border:0;border-radius:9px;margin:8px 10px 10px 0}#msg{min-height:30px;font-weight:600}</style></head><body><main>
+<p><a href="/admin-evidence">← Admin evidence</a></p>
+<h1>Invite a named Uúba administrator</h1>
+<p>Only the business owner can grant staff roles. Do not share the existing owner Admin token. The staff member must first register a personal Uúba account. Staff access stays disabled until they configure and verify an authenticator.</p>
+<label>Owner's existing Admin access token <input id="token" type="password" autocomplete="off"></label>
+<label>Full name <input id="name" value="Hirra Murtza" maxlength="160"></label>
+<label>Personal Uúba account email <input id="email" type="email" autocomplete="email" placeholder="Staff member's verified email"></label>
+<label>Role <select id="role"><option value="admin" selected>Administrator</option><option value="reviewer">Case reviewer (documents only)</option></select></label>
+<button type="button" id="invite">Prepare staff access</button><button type="button" id="list">View staff assignments</button>
+<p id="msg" role="status" aria-live="polite"></p><div id="roster"></div>
+<p><strong>Next:</strong> Hirra signs in at <a href="/staff-admin">Named Staff Login</a> to configure MFA. No administrator privilege is active before verification.</p>
+</main><script>
+(function(){const $=id=>document.getElementById(id);const msg=$('msg');let token='';
+async function call(path,method='GET',data=null){const response=await fetch(path,{method,credentials:'omit',cache:'no-store',headers:{'Authorization':'Bearer '+token,...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});const result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.detail||'Request failed');return result}
+$('invite').onclick=async()=>{token=$('token').value.trim();if(!token){msg.textContent='Owner Admin token required';return}msg.textContent='Checking account and preparing invitation…';try{const d=await call('/api/admin/staff/provision','POST',{name:$('name').value,email:$('email').value,role:$('role').value});msg.textContent=d.message}catch(e){msg.textContent=e.message}};
+$('list').onclick=async()=>{token=$('token').value.trim();$('roster').replaceChildren();try{const d=await call('/api/admin/staff/roster');msg.textContent=d.items.length+' staff assignment(s)';for(const x of d.items){const p=document.createElement('p');p.textContent=x.name+' — '+x.email+' — '+x.role+' — '+(x.enabled&&x.mfa_verified?'Active with MFA':'Inactive / pending MFA');$('roster').appendChild(p)}}catch(e){msg.textContent=e.message}};
+})();
+</script></body></html>'''
+(root/"staff-provision.html").write_text(provision,encoding="utf-8")
+
 admin=root/"admin-evidence.html"
 h=admin.read_text(encoding="utf-8")
 old='<h1>Customer-authorised evidence</h1>'
 assert old in h
-h=h.replace(old,'<h1>Customer-authorised evidence</h1><p><strong>For individually accountable MFA-protected access, use <a href="/staff-admin">Named Staff Login</a>.</strong> The legacy Admin token is for the business owner only and should not be shared with staff.</p>',1)
+h=h.replace(old,'<h1>Customer-authorised evidence</h1><p><strong>For individually accountable MFA-protected access, use <a href="/staff-admin">Named Staff Login</a>.</strong> The legacy Admin token is for the business owner only and should not be shared with staff.</p> <a href="/staff-provision">Invite named staff</a>.',1)
 admin.write_text(h,encoding="utf-8")
 print("Uuba named staff MFA module installed; individual permissions inactive until authorised enrolment")
