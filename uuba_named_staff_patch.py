@@ -61,6 +61,13 @@ def _staff_limit(con,userid):
       SET attempts=uuba_named_staff_attempts.attempts+1 RETURNING attempts"""),
       {"user":userid,"bucket":bucket}).scalar()
     if int(attempts)>8: raise _StaffError(429,"Too many verification attempts. Try later.")
+def _staff_throttle(userid):
+    # Commit a failure attempt before checking MFA, even if verification later
+    # fails. This prevents incorrect codes from rolling back the rate counter.
+    with _grant_engine().begin() as limit_con:
+        _staff_schema(limit_con)
+        _staff_limit(limit_con,userid)
+
 def _staff_user(request):
     return current_user(request)
 def _staff_auth(request,roles=("admin","reviewer")):
@@ -139,9 +146,9 @@ async def uuba_named_staff_confirm(request:_StaffRequest):
     u=current_user(request,True)
     try: data=await request.json()
     except Exception: raise _StaffError(400,"Invalid code")
+    _staff_throttle(u["id"])
     with _grant_engine().begin() as con:
         _staff_schema(con)
-        _staff_limit(con,u["id"])
         row=con.execute(_StaffSql("SELECT mfa_secret_enc,mfa_verified FROM uuba_named_staff WHERE user_id=:u"),{"u":u["id"]}).first()
         if not row or row.mfa_verified or not row.mfa_secret_enc:raise _StaffError(403,"No pending MFA setup")
         secret=fernet.decrypt(row.mfa_secret_enc.encode()).decode()
@@ -155,9 +162,9 @@ async def uuba_named_staff_login(request:_StaffRequest):
     u=current_user(request,True)
     try: data=await request.json()
     except Exception: raise _StaffError(400,"Invalid code")
+    _staff_throttle(u["id"])
     with _grant_engine().begin() as con:
         _staff_schema(con)
-        _staff_limit(con,u["id"])
         r=con.execute(_StaffSql("SELECT mfa_secret_enc FROM uuba_named_staff WHERE user_id=:u AND enabled=TRUE AND mfa_verified=TRUE"),{"u":u["id"]}).first()
         if not r or not _staff_verify(fernet.decrypt(r.mfa_secret_enc.encode()).decode(),data.get("code")):
             raise _StaffError(401,"Staff sign-in not accepted")
