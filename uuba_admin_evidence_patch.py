@@ -60,8 +60,8 @@ def _grant_admin(request):
 def _grant_valid_docs(user_id,case_id):
     con=db()
     try:
-        rows=con.execute("SELECT id,original_name_enc,content_type,created_at,size_bytes FROM documents WHERE user_id=? AND case_id=? ORDER BY id",(user_id,case_id)).fetchall()
-        return [{"id":int(r["id"]),"name":dec(r["original_name_enc"]) or "Document","type":r["content_type"],"created_at":r["created_at"],"size":r["size_bytes"]} for r in rows]
+        rows=con.execute("SELECT id,original_name_enc,content_type,created_at FROM documents WHERE user_id=? AND case_id=? ORDER BY id",(user_id,case_id)).fetchall()
+        return [{"id":int(r["id"]),"name":dec(r["original_name_enc"]) or "Document","type":r["content_type"],"created_at":r["created_at"],"size":None} for r in rows]
     finally:
         con.close()
 
@@ -129,7 +129,7 @@ def uuba_admin_granted_documents(request:_GrantRequest):
     with _grant_engine().begin() as con:
         _grant_schema(con)
         rows=con.execute(_GrantSQL("""SELECT g.case_id,g.document_id,g.expires_at,
-              d.original_name_enc,d.content_type,d.size_bytes,d.created_at
+              d.original_name_enc,d.content_type,d.created_at
               FROM uuba_review_document_grants g
               JOIN documents d ON d.id=g.document_id AND d.user_id=g.user_id AND d.case_id=g.case_id
               JOIN cases c ON c.id=g.case_id AND c.user_id=g.user_id
@@ -138,7 +138,7 @@ def uuba_admin_granted_documents(request:_GrantRequest):
         _grant_log(con,"list_authorised",0,0,actor_type="admin",actor_tag=actor)
     return {"items":[{"case_id":int(r.case_id),"document_id":int(r.document_id),
       "name":dec(r.original_name_enc) or "Document","type":r.content_type,
-      "size":r.size_bytes,"uploaded_at":str(r.created_at),"expires_at":r.expires_at.isoformat()} for r in rows]}
+      "size":None,"uploaded_at":str(r.created_at),"expires_at":r.expires_at.isoformat()} for r in rows]}
 
 @app.get("/api/admin/review-evidence/{document_id}/download")
 def uuba_admin_granted_download(document_id:int,request:_GrantRequest):
@@ -240,10 +240,10 @@ section{padding:15px 0;border-bottom:1px solid #e2e9ed}small{color:#506878}#noti
 <button type="button" id="load">Show authorised evidence</button><button type="button" id="forget">Clear token</button>
 <div id="notice" role="status" aria-live="polite"></div><div id="files"></div>
 </main><script>
-(function(){let token=sessionStorage.getItem('uuba_evidence_admin_token')||'';const input=document.getElementById('token'),files=document.getElementById('files'),notice=document.getElementById('notice');input.value=token;
+(function(){let token='';const input=document.getElementById('token'),files=document.getElementById('files'),notice=document.getElementById('notice');input.value=token;
 async function call(url){const res=await fetch(url,{headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store'});if(!res.ok){const obj=await res.json().catch(()=>({}));throw Error(obj.detail||'Access was not authorised')}return res}
-document.getElementById('forget').onclick=()=>{token='';input.value='';sessionStorage.removeItem('uuba_evidence_admin_token');files.replaceChildren();notice.textContent='Access token cleared from this tab.'};
-document.getElementById('load').onclick=async()=>{token=input.value.trim();files.replaceChildren();if(!token){notice.textContent='Enter your existing Uúba Admin token.';return;}notice.textContent='Checking authorised documents…';try{const r=await call('/api/admin/review-evidence');const j=await r.json();sessionStorage.setItem('uuba_evidence_admin_token',token);notice.textContent=j.items.length+' customer-authorised document(s).';for(const d of j.items){const section=document.createElement('section'),heading=document.createElement('strong'),meta=document.createElement('small'),button=document.createElement('button');heading.textContent='Case '+d.case_id+' — '+d.name;meta.textContent=' '+String(d.type||'File')+' | Permission expires '+d.expires_at;button.type='button';button.textContent='Download authorised document';button.onclick=async()=>{button.disabled=true;notice.textContent='Checking permission and retrieving document…';try{const result=await call('/api/admin/review-evidence/'+d.document_id+'/download');const blob=await result.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=d.name||'evidence';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);notice.textContent='Document download authorised and recorded.'}catch(e){notice.textContent=e.message}finally{button.disabled=false}};section.append(heading,document.createElement('br'),meta,document.createElement('br'),button);files.appendChild(section)}}catch(e){notice.textContent=e.message}}
+document.getElementById('forget').onclick=()=>{token='';input.value='';files.replaceChildren();notice.textContent='Access token cleared from this tab.'};
+document.getElementById('load').onclick=async()=>{token=input.value.trim();files.replaceChildren();if(!token){notice.textContent='Enter your existing Uúba Admin token.';return;}notice.textContent='Checking authorised documents…';try{const r=await call('/api/admin/review-evidence');const j=await r.json();notice.textContent=j.items.length+' customer-authorised document(s).';for(const d of j.items){const section=document.createElement('section'),heading=document.createElement('strong'),meta=document.createElement('small'),button=document.createElement('button');heading.textContent='Case '+d.case_id+' — '+d.name;meta.textContent=' '+String(d.type||'File')+' | Permission expires '+d.expires_at;button.type='button';button.textContent='Download authorised document';button.onclick=async()=>{button.disabled=true;notice.textContent='Checking permission and retrieving document…';try{const result=await call('/api/admin/review-evidence/'+d.document_id+'/download');const blob=await result.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=d.name||'evidence';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);notice.textContent='Document download authorised and recorded.'}catch(e){notice.textContent=e.message}finally{button.disabled=false}};section.append(heading,document.createElement('br'),meta,document.createElement('br'),button);files.appendChild(section)}}catch(e){notice.textContent=e.message}}
 })();
 </script></body></html>'''
 (root/"admin-evidence.html").write_text(admin,encoding="utf-8")
