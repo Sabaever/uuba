@@ -312,9 +312,11 @@ $('list').onclick=async()=>{token=$('token').value.trim();$('roster').replaceChi
 (root/"staff-provision.html").write_text(provision,encoding="utf-8")
 
 admin=root/"admin-evidence.html"
-h=admin.read_text(encoding="utf-8")
-old='<h1>Customer-authorised evidence</h1>'
-assert old in h
-h=h.replace(old,'<h1>Customer-authorised evidence</h1><p><strong>For individually accountable MFA-protected access, use <a href="/staff-admin">Named Staff Login</a>.</strong> The legacy Admin token is for the business owner only and should not be shared with staff.</p> <a href="/staff-provision">Invite named staff</a>.',1)
-admin.write_text(h,encoding="utf-8")
+admin.write_text('''<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Secure Evidence Access — Uúba</title>
+<style>body{font:16px/1.55 system-ui,sans-serif;background:#f5fafb;color:#17384c;margin:0}main{max-width:720px;margin:35px auto;padding:28px;background:#fff;border:1px solid #d9e7ea;border-radius:16px}a{color:#086b76;font-weight:700}</style></head>
+<body><main><h1>Secure customer evidence access</h1>
+<p>Customer evidence can only be accessed by a named Uúba staff member after signing in with their personal account and completing multi-factor verification. Access also requires explicit document-specific permission from the case holder.</p>
+<p><a href="/staff-admin">Open named staff login</a></p>
+<p><a href="/staff-provision">Owner: invite or provision an administrator</a></p>
+<p>The previous shared Admin token cannot be used to download customer evidence.</p></main></body></html>''',encoding="utf-8")
 print("Uuba named staff MFA module installed; individual permissions inactive until authorised enrolment")
