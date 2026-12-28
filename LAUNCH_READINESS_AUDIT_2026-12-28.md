@@ -28,6 +28,17 @@ Stripe is explicitly deferred to the last launch phase at the owner's request. N
 
 **Recovery details:** The current Render Postgres compute plan is `0.1c-256mb` with 1 GB disk, while the web service is on the free plan. Official Render guidance indicates paid Postgres instances include point-in-time recovery. However, whether recovery is enabled and what restore points are actually available for this particular database were not verified through the current connector; no point-in-time restore or logical export was undertaken. Any restore test must use an isolated database, never the production database.
 
+## Named administrator access and restore preparation — 28 December 2026
+
+Owner requested points 1 (cross-account document isolation), 3 (backup restoration), 4 (named administrator with MFA), naming **Hirra Murtza**.
+
+- Installed `uuba_named_staff_patch.py` and a dedicated `/staff-admin` interface with staff-specific roles, account-linked login, TOTP MFA, 20-minute in-memory staff sessions, failed-code attempt throttling, per-person document access logs and explicit role revocation.
+- Created owner-only `/staff-provision` workflow. It pre-fills **Hirra Murtza** and Administrator role but requires Hirra's **verified Uúba account email** and the owner's existing Admin token. **No administrator privileges have been granted to Hirra without verifying the intended account.**
+- Removed the legacy shared admin-token path for customer evidence retrieval; document evidence API now requires a verified named staff MFA session. Other legacy owner Admin APIs still require their own review and migration before claiming all administration is MFA-only.
+- TOTP RFC test vector, staff table SQL and document permission SQL passed application startup checks in Render. Customer account-to-account adversarial authentication tests still require two synthetic signed-in accounts, but user confirms prior end-to-end checks were performed.
+- Prepared `RECOVERY_REHEARSAL.md` and `scripts/verify_isolated_restore.py`. Actual Render point-in-time recovery requires owner-initiated restore to a **separate paid** database instance. The current Render connector does not expose a PITR or logical-backup action. No recoveries were initiated and no database allowlist rules were weakened.
+- Stripe remains deferred last.
+
 ## Deficiencies corrected 28 December
 - In the new admin evidence functionality, removed dependence on an unverified documents.size_bytes database column, keeping metadata queries to columns already used by the journey code.
 - Stopped retaining the shared Admin bearer credential in browser sessionStorage on the evidence-review page.
