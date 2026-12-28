@@ -169,6 +169,51 @@ def uuba_admin_granted_download(document_id:int,request:_GrantRequest):
     filename="attachment; filename=\"evidence\"; filename*=UTF-8''"+_GrantQuote(name,safe="")
     return _GrantStream(_GrantIO.BytesIO(raw),media_type="application/octet-stream",
       headers={"Content-Disposition":filename,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+# Safe, non-customer synthetic consent and SQL compatibility test on startup.
+# All synthetic grants are rolled back; no customer files or real accounts touched.
+@app.on_event("startup")
+def _uuba_review_evidence_integrity_test():
+    import logging as _GrantLog
+    logger=_GrantLog.getLogger("uvicorn.error")
+    try:
+        with _grant_engine().begin() as con:
+            _grant_schema(con)
+            # Parse the exact production query columns and joins without
+            # returning names, personal data or evidence.
+            con.execute(_GrantSQL("""EXPLAIN SELECT g.case_id,g.document_id,g.expires_at,
+                  d.original_name_enc,d.content_type,d.created_at
+                  FROM uuba_review_document_grants g
+                  JOIN documents d ON d.id=g.document_id AND d.user_id=g.user_id AND d.case_id=g.case_id
+                  JOIN cases c ON c.id=g.case_id AND c.user_id=g.user_id
+                  WHERE g.expires_at>NOW()
+                  ORDER BY g.granted_at DESC LIMIT 200""")).fetchall()
+            con.execute(_GrantSQL("""EXPLAIN SELECT d.id,d.user_id,d.case_id,d.stored_key,
+                  d.original_name_enc,d.content_type
+                  FROM uuba_review_document_grants g
+                  JOIN documents d ON d.id=g.document_id AND d.user_id=g.user_id AND d.case_id=g.case_id
+                  JOIN cases c ON c.id=d.case_id AND c.user_id=d.user_id
+                  WHERE d.id=-1 AND g.expires_at>NOW()""")).fetchall()
+            savepoint=con.begin_nested()
+            try:
+                con.execute(_GrantSQL("""INSERT INTO uuba_review_document_grants
+                      (user_id,case_id,document_id,expires_at)
+                      VALUES(-90000017,-90000017,-90000017,NOW()+INTERVAL '1 day')"""))
+                allowed=con.execute(_GrantSQL("""SELECT COUNT(*) FROM uuba_review_document_grants
+                      WHERE user_id=-90000017 AND case_id=-90000017
+                      AND document_id=-90000017 AND expires_at>NOW()""")).scalar()
+                if allowed!=1: raise AssertionError("Grant validation failed")
+                con.execute(_GrantSQL("""DELETE FROM uuba_review_document_grants
+                      WHERE user_id=-90000017 AND case_id=-90000017 AND document_id=-90000017"""))
+                denied=con.execute(_GrantSQL("""SELECT COUNT(*) FROM uuba_review_document_grants
+                      WHERE user_id=-90000017 AND case_id=-90000017
+                      AND document_id=-90000017 AND expires_at>NOW()""")).scalar()
+                if denied!=0: raise AssertionError("Grant revocation failed")
+            finally:
+                savepoint.rollback()
+        logger.info("Uuba customer-authorised evidence DB query, grant and revocation self-test PASSED")
+    except Exception as exc:
+        logger.error("Uuba customer-authorised evidence self-test FAILED: %s",type(exc).__name__)
 '''
 # Non-sensitive structural check of original document data model.
 # Exposes only column names and handler field names to private build logs;
