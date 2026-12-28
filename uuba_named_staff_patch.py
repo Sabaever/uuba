@@ -297,7 +297,7 @@ label{display:block;margin:12px 0}input,select{font:inherit;padding:10px;width:1
 <p>Only the business owner can grant staff roles. Do not share the existing owner Admin token. The staff member must first register a personal Uúba account. Staff access stays disabled until they configure and verify an authenticator.</p>
 <label>Owner's existing Admin access token <input id="token" type="password" autocomplete="off"></label>
 <label>Full name <input id="name" value="Hirra Murtza" maxlength="160"></label>
-<label>Personal Uúba account email <input id="email" type="email" autocomplete="email" placeholder="Staff member's verified email"></label>
+<label>Personal Uúba account email <input id="email" type="email" autocomplete="email" value="hirra@live.co.uk" placeholder="Staff member's verified email"></label>
 <label>Role <select id="role"><option value="admin" selected>Administrator</option><option value="reviewer">Case reviewer (documents only)</option></select></label>
 <button type="button" id="invite">Prepare staff access</button><button type="button" id="list">View staff assignments</button>
 <p id="msg" role="status" aria-live="polite"></p><div id="roster"></div>
