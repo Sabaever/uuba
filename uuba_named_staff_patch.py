@@ -235,7 +235,7 @@ async def uuba_staff_disable(request:_StaffRequest):
     try: data=await request.json()
     except Exception: raise _StaffError(400,"Invalid request")
     email=str(data.get("email","")).strip().lower()
-    if not _StaffRe.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+",email):
+    if not _StaffRe.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email):
         raise _StaffError(422,"Valid staff email required")
     with _grant_engine().begin() as con:
         _staff_schema(con)
