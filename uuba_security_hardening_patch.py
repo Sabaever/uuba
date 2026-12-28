@@ -66,6 +66,7 @@ async def _uuba_security_headers(request: _SecRequest, call_next):
     path = request.url.path
     if (path.startswith("/api/admin") or path.startswith("/api/cases") or
         path.startswith("/api/journey") or path.startswith("/api/case-review") or
+        path.startswith("/api/documents/") or path.startswith("/api/auth/") or
         path in ("/api/me", "/api/assistant/chat", "/start", "/start-case", "/cases", "/journey", "/start-case.html")):
         response.headers["Cache-Control"] = "no-store"
     return response
