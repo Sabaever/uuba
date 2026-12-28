@@ -1062,6 +1062,10 @@ RUN python /tmp/uuba_security_hardening_patch.py && rm /tmp/uuba_security_harden
 COPY uuba_admin_evidence_patch.py /tmp/uuba_admin_evidence_patch.py
 RUN python /tmp/uuba_admin_evidence_patch.py && rm /tmp/uuba_admin_evidence_patch.py
 
+# Named staff sessions, independent TOTP MFA, per-person evidence audit
+COPY uuba_named_staff_patch.py /tmp/uuba_named_staff_patch.py
+RUN python /tmp/uuba_named_staff_patch.py && rm /tmp/uuba_named_staff_patch.py
+
 RUN mkdir -p /app/data/uploads /app/data/backups && \
     useradd --create-home --uid 10001 uuba && \
     chown -R uuba:uuba /app
