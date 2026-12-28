@@ -14,6 +14,20 @@ Scope: private GitHub code and Render configuration; no authenticated production
 - Stripe endpoint and webhook code present but production Render environment does **not** include Stripe secret key, webhook secret or price IDs; paid billing cannot be marked operational.
 - Existing Uúba launch code includes case-specific AI organisation, generated outputs, response analysis, and case journeys. Comprehensive letter validation across common claim types remains outstanding.
 
+## Follow-up security validation — 28 December 2026
+
+Stripe is explicitly deferred to the last launch phase at the owner's request. No live payment configuration is changed.
+
+**Successfully completed:**
+- Added non-destructive startup tests of both Admin evidence SQL join queries, a synthetic review grant and its removal. Uses negative synthetic IDs in a rolled-back SQL savepoint; does not read or alter customer files.
+- Verified from Render startup logs that the new customer-authorised evidence SQL/query/grant/revocation self-test passed on 28 December at 13:04:39 UTC.
+- Earlier encrypted document write/read/delete self-test and shared AI limiter storage self-test also passed on that deployment.
+- Added no-store cache handling for customer document downloads and authentication responses.
+
+**Still not certified:** Two-user interactive isolation attempts, real-owner consent and revocation E2E, per-person admin/MFA, independent security/vulnerability assessment, independent recovery from a verified backup, live payment processing and adviser network. Do not treat server startup checks as proof of these.
+
+**Recovery details:** The current Render Postgres compute plan is `0.1c-256mb` with 1 GB disk, while the web service is on the free plan. Official Render guidance indicates paid Postgres instances include point-in-time recovery. However, whether recovery is enabled and what restore points are actually available for this particular database were not verified through the current connector; no point-in-time restore or logical export was undertaken. Any restore test must use an isolated database, never the production database.
+
 ## Deficiencies corrected 28 December
 - In the new admin evidence functionality, removed dependence on an unverified documents.size_bytes database column, keeping metadata queries to columns already used by the journey code.
 - Stopped retaining the shared Admin bearer credential in browser sessionStorage on the evidence-review page.
