@@ -211,6 +211,12 @@ def _uuba_review_evidence_integrity_test():
                 if denied!=0: raise AssertionError("Grant revocation failed")
             finally:
                 savepoint.rollback()
+        _columns=con.execute(_GrantSQL("""SELECT table_name,column_name FROM information_schema.columns
+                 WHERE table_schema='public' AND table_name IN ('users','cases','documents')
+                 ORDER BY table_name,ordinal_position""")).fetchall()
+        _names={}
+        for _record in _columns: _names.setdefault(_record.table_name,[]).append(_record.column_name)
+        logger.info("Uuba non-sensitive auth/document schema columns: %s",_names)
         logger.info("Uuba customer-authorised evidence DB query, grant and revocation self-test PASSED")
     except Exception as exc:
         logger.error("Uuba customer-authorised evidence self-test FAILED: %s",type(exc).__name__)
