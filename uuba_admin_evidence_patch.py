@@ -51,11 +51,10 @@ def _grant_log(con,action,user_id,case_id,document_id=None,actor_type="customer"
       {"action":action,"case":case_id,"document":document_id,"actor":actor_type,"tag":actor_tag})
 
 def _grant_admin(request):
-    # Same required server-side credential as Uuba's existing admin APIs.
-    _admin(request)
-    supplied=request.headers.get("authorization","").removeprefix("Bearer ").strip()
-    # Only a non-reversible short fingerprint appears in audit records.
-    return _GrantHash.sha256(supplied.encode()).hexdigest()[:16]
+    # Staff evidence must never be available with the legacy shared admin token.
+    # The named staff module is appended after this one and resolves at request time.
+    staff=_staff_auth(request)
+    return "staff-user:"+str(staff["id"])
 
 def _grant_valid_docs(user_id,case_id):
     con=db()
